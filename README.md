@@ -12,11 +12,11 @@ go run .\cmd\trimwin plan --risk medium
 go run .\cmd\trimwin run --task storage.component-cleanup --risk low --apply
 ```
 
-Default mode is dry-run. Operations execute only when `--apply` is passed and all safety gates allow them.
+Default mode is dry-run. Operations execute only when `--apply` is passed and the current engine can represent the task safely. Catalog-only tasks are blocked as unsupported until their runtime gates are implemented.
 
 ## Safety Model
 
-Defaults are limited to diagnostics and low-risk Windows-supported cleanup. Advanced actions require explicit opt-in and confirmation.
+Current runnable defaults are limited to diagnostics/status tasks and supported DISM component cleanup without `/ResetBase`. Temp cleanup, selected startup/app cleanup, power changes, restore-point deletion, user-data cleanup, and other placeholder tasks remain cataloged but non-executable until the relevant path, selection, confirmation, typed-confirmation, warning, or restore-point gates exist.
 
 Never-automated operations include disabling Defender, Windows Update, firewall, pagefile, UAC, Secure Boot/TPM, direct WinSxS deletion, registry cleaners, and bulk service disabling.
 
@@ -28,5 +28,6 @@ Run all tests:
 
 ```powershell
 $env:GOTELEMETRY = 'off'
+$env:GOCACHE = "$PWD\.cache\go-build"
 go test ./...
 ```

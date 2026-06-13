@@ -24,14 +24,15 @@ func toEngineTask(task Task) engine.Task {
 	}
 
 	return engine.Task{
-		ID:            task.ID,
-		Title:         task.Title,
-		Description:   task.Description,
-		Risk:          toEngineRisk(task.Risk),
-		RequiresAdmin: hasGate(task, GateAdmin) || anyElevated(task.Actions),
-		Protected:     hasGate(task, GateExplicitOptIn),
-		Reversible:    task.Rollback != "",
-		Operations:    ops,
+		ID:             task.ID,
+		Title:          task.Title,
+		Description:    task.Description,
+		Risk:           toEngineRisk(task.Risk),
+		DefaultEnabled: task.DefaultEnabled,
+		RequiresAdmin:  hasGate(task, GateAdmin) || anyElevated(task.Actions),
+		Protected:      hasGate(task, GateExplicitOptIn),
+		Reversible:     task.Rollback != "",
+		Operations:     ops,
 		JournalMetadata: map[string]string{
 			"category": task.Category,
 			"rollback": task.Rollback,
@@ -59,9 +60,18 @@ func toEngineOperation(action Action) engine.Operation {
 		description += " " + strings.Join(action.Args, " ")
 	}
 
-	if action.CheckOnly || action.Kind == CommandManual {
+	if action.CheckOnly {
 		return engine.Operation{
 			Kind:        engine.OperationScan,
+			Description: description,
+			Command:     action.Command,
+			Args:        action.Args,
+		}
+	}
+
+	if action.Kind == CommandManual {
+		return engine.Operation{
+			Kind:        engine.OperationUnsupported,
 			Description: description,
 			Command:     action.Command,
 			Args:        action.Args,

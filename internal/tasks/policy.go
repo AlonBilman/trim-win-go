@@ -24,6 +24,14 @@ var prohibitedCommandTerms = []string{
 	"tpm",
 }
 
+var unimplementedRuntimeGates = []Gate{
+	GateConfirmation,
+	GateTypedConfirmation,
+	GateRestorePoint,
+	GateWarnPowerChange,
+	GateSupportedPathOnly,
+}
+
 // ValidateManifest checks the built-in safety policy that every executor and
 // UI should preserve when consuming task metadata.
 func ValidateManifest(manifest []Task) error {
@@ -58,6 +66,23 @@ func ValidateManifest(manifest []Task) error {
 		if strings.HasPrefix(task.ID, "advanced.") && !hasGate(task, GateExplicitOptIn) {
 			return fmt.Errorf("%s is advanced without explicit opt-in", task.ID)
 		}
+		if task.DefaultEnabled {
+			for _, action := range task.Actions {
+				if action.Kind == CommandBuiltin || action.Kind == CommandManual {
+					return fmt.Errorf("%s is default-enabled with unsupported action %q", task.ID, action.Command)
+				}
+			}
+		}
+		if hasAnyGate(task, unimplementedRuntimeGates) {
+			if !hasUnsupportedAction(task) {
+				return fmt.Errorf("%s has unimplemented runtime gates but no unsupported catalog action", task.ID)
+			}
+			for _, action := range task.Actions {
+				if isMutatingExecutable(action) {
+					return fmt.Errorf("%s has unimplemented runtime gates with executable mutating action %q", task.ID, action.Command)
+				}
+			}
+		}
 		if err := validateActions(task); err != nil {
 			return err
 		}
@@ -84,4 +109,29 @@ func hasGate(task Task, gate Gate) bool {
 		}
 	}
 	return false
+}
+
+func hasAnyGate(task Task, gates []Gate) bool {
+	for _, gate := range gates {
+		if hasGate(task, gate) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasUnsupportedAction(task Task) bool {
+	for _, action := range task.Actions {
+		if action.Kind == CommandManual || action.Kind == CommandBuiltin {
+			return true
+		}
+	}
+	return false
+}
+
+func isMutatingExecutable(action Action) bool {
+	if action.CheckOnly {
+		return false
+	}
+	return action.Kind == CommandPowerShell || action.Kind == CommandExe
 }

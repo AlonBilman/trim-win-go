@@ -3,6 +3,8 @@ package tasks
 import (
 	"strings"
 	"testing"
+
+	"trim-win-go/internal/engine"
 )
 
 func TestManifestValidatesSafetyPolicy(t *testing.T) {
@@ -21,6 +23,32 @@ func TestDefaultTasksStayDiagnosticOrLowRisk(t *testing.T) {
 		}
 		if hasGate(task, GateExplicitOptIn) {
 			t.Fatalf("%s is default-enabled but requires explicit opt-in", task.ID)
+		}
+		if hasAnyGate(task, unimplementedRuntimeGates) {
+			t.Fatalf("%s is default-enabled but has unimplemented runtime gates: %v", task.ID, task.Gates)
+		}
+		for _, action := range task.Actions {
+			if action.Kind == CommandBuiltin || action.Kind == CommandManual {
+				t.Fatalf("%s is default-enabled with unsupported action %q", task.ID, action.Command)
+			}
+		}
+	}
+}
+
+func TestDefaultEngineTasksHaveNoUnsupportedOperations(t *testing.T) {
+	plan := engine.BuildPlan(EngineTasks(), engine.PlanOptions{
+		Apply:   true,
+		MaxRisk: engine.RiskLow,
+		IsAdmin: true,
+	})
+	for _, planned := range plan.Tasks {
+		if !planned.Task.DefaultEnabled {
+			t.Fatalf("non-default task %s leaked into default plan", planned.Task.ID)
+		}
+		for _, op := range planned.Operations {
+			if op.Kind == engine.OperationUnsupported {
+				t.Fatalf("default task %s has unsupported operation %q", planned.Task.ID, op.Description)
+			}
 		}
 	}
 }
@@ -69,6 +97,54 @@ func TestDefenderTaskOnlyRunsQuickScan(t *testing.T) {
 	}
 }
 
+func TestRestorePointDeletionIsCatalogOnly(t *testing.T) {
+	task := findTask(t, "advanced.restore-point-deletion")
+	if !hasGate(task, GateTypedConfirmation) {
+		t.Fatal("restore point deletion must require typed confirmation")
+	}
+	for _, action := range task.Actions {
+		if isMutatingExecutable(action) {
+			t.Fatalf("restore point deletion must not be executable until typed confirmation exists: %+v", action)
+		}
+	}
+
+	plan := engine.BuildPlan(EngineTasks(), engine.PlanOptions{
+		Apply:          true,
+		MaxRisk:        engine.RiskHigh,
+		AllowProtected: true,
+		SelectedTasks:  []string{"advanced.restore-point-deletion"},
+		IsAdmin:        true,
+	})
+	if len(plan.Tasks) != 1 {
+		t.Fatalf("expected selected restore task, got %d", len(plan.Tasks))
+	}
+	if !plan.Tasks[0].Blocked {
+		t.Fatal("restore point deletion must remain blocked by unsupported catalog action")
+	}
+	if !containsBlocker(plan.Tasks[0].Blockers, "operation is cataloged but not implemented") {
+		t.Fatalf("restore point deletion blocked for wrong reason: %v", plan.Tasks[0].Blockers)
+	}
+}
+
+func TestUnimplementedGateTasksAreCatalogOnly(t *testing.T) {
+	for _, task := range Manifest() {
+		if !hasAnyGate(task, unimplementedRuntimeGates) {
+			continue
+		}
+		if task.DefaultEnabled {
+			t.Fatalf("%s has unimplemented gates and must not be default-enabled", task.ID)
+		}
+		if !hasUnsupportedAction(task) {
+			t.Fatalf("%s has unimplemented gates but no unsupported catalog action", task.ID)
+		}
+		for _, action := range task.Actions {
+			if isMutatingExecutable(action) {
+				t.Fatalf("%s has unimplemented gates with executable mutating action %q", task.ID, action.Command)
+			}
+		}
+	}
+}
+
 func TestPolicyRejectsProhibitedCommandTerms(t *testing.T) {
 	bad := []Task{
 		{
@@ -102,4 +178,13 @@ func actionText(task Task) string {
 		parts = append(parts, action.Command+" "+strings.Join(action.Args, " "))
 	}
 	return strings.ToLower(strings.Join(parts, " "))
+}
+
+func containsBlocker(blockers []string, want string) bool {
+	for _, blocker := range blockers {
+		if strings.Contains(blocker, want) {
+			return true
+		}
+	}
+	return false
 }

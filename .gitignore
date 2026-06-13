@@ -1,6 +1,7 @@
 # Go
 bin/
 *.test
+*.exe
 coverage.out
 .cache/
 
