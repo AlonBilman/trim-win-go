@@ -8,7 +8,9 @@ The repository contains the legacy PowerShell scripts plus a new Go CLI in `cmd/
 
 ```powershell
 go run .\cmd\trimwin scan
-go run .\cmd\trimwin plan --risk medium
+go run .\cmd\trimwin tasks
+go run .\cmd\trimwin explain storage.component-cleanup
+go run .\cmd\trimwin plan --max-risk medium
 go run .\cmd\trimwin run --task storage.component-cleanup --risk low --apply
 ```
 
