@@ -28,6 +28,7 @@ type Task struct {
 	Title           string
 	Description     string
 	Risk            Risk
+	DefaultEnabled  bool
 	RequiresAdmin   bool
 	Protected       bool
 	Reversible      bool
@@ -68,8 +69,9 @@ type PlannedTask struct {
 }
 
 type SkippedTask struct {
-	TaskID string
-	Reason string
+	TaskID  string
+	Reason  string
+	Blocked bool
 }
 
 type JournalEntry struct {

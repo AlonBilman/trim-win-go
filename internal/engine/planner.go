@@ -17,29 +17,36 @@ var protectedTerms = []string{
 	"service",
 }
 
+const (
+	gateConfirmation = "confirmation"
+	gateRestorePoint = "restore_point_recommended"
+)
+
 func DefaultTasks() []Task {
 	return []Task{
 		{
-			ID:            "scan-temp",
-			Title:         "Scan temporary directories",
-			Description:   "Estimate cleanup candidates in user and system temporary directories.",
-			Risk:          RiskLow,
-			RequiresAdmin: false,
-			Protected:     false,
-			Reversible:    true,
+			ID:             "scan-temp",
+			Title:          "Scan temporary directories",
+			Description:    "Estimate cleanup candidates in user and system temporary directories.",
+			Risk:           RiskLow,
+			DefaultEnabled: true,
+			RequiresAdmin:  false,
+			Protected:      false,
+			Reversible:     true,
 			Operations: []Operation{
 				{Kind: OperationScan, Description: "Inspect temporary directories without deleting files", Target: "%TEMP%"},
 			},
 			JournalMetadata: map[string]string{"category": "temporary-files"},
 		},
 		{
-			ID:            "scan-recycle-bin",
-			Title:         "Scan recycle bin",
-			Description:   "Report whether recycle bin cleanup might be useful.",
-			Risk:          RiskLow,
-			RequiresAdmin: false,
-			Protected:     false,
-			Reversible:    true,
+			ID:             "scan-recycle-bin",
+			Title:          "Scan recycle bin",
+			Description:    "Report whether recycle bin cleanup might be useful.",
+			Risk:           RiskLow,
+			DefaultEnabled: true,
+			RequiresAdmin:  false,
+			Protected:      false,
+			Reversible:     true,
 			Operations: []Operation{
 				{Kind: OperationScan, Description: "Inspect recycle bin state", Target: "Recycle Bin"},
 			},
@@ -70,6 +77,9 @@ func BuildPlan(tasks []Task, opts PlanOptions) Plan {
 	filterBySelection := len(selected) > 0
 
 	for _, task := range tasks {
+		if !filterBySelection && !task.DefaultEnabled {
+			continue
+		}
 		if filterBySelection && !selected[task.ID] {
 			continue
 		}
@@ -95,6 +105,22 @@ func BuildPlan(tasks []Task, opts PlanOptions) Plan {
 			planned.Blocked = true
 			planned.Blockers = append(planned.Blockers, "protected Windows area is intentionally gated")
 		}
+		if task.Protected && !filterBySelection {
+			planned.Blocked = true
+			planned.Blockers = append(planned.Blockers, "explicit opt-in task must be selected with --task")
+		}
+		if hasGate(task, gateConfirmation) {
+			planned.Blocked = true
+			planned.Blockers = append(planned.Blockers, "task-specific confirmation gate is not implemented")
+		}
+		if hasGate(task, gateRestorePoint) {
+			planned.Blocked = true
+			planned.Blockers = append(planned.Blockers, "restore point gate is not implemented")
+		}
+		if isDestructiveTask(task) && !task.Reversible {
+			planned.Blocked = true
+			planned.Blockers = append(planned.Blockers, "destructive operation has no reversible journal gate")
+		}
 		for _, op := range task.Operations {
 			if op.Kind == OperationUnsupported {
 				planned.Blocked = true
@@ -110,7 +136,8 @@ func BuildPlan(tasks []Task, opts PlanOptions) Plan {
 	}
 
 	for id := range selected {
-		plan.Skipped = append(plan.Skipped, SkippedTask{TaskID: id, Reason: "unknown task"})
+		plan.Skipped = append(plan.Skipped, SkippedTask{TaskID: id, Reason: "unknown task", Blocked: true})
+		plan.RequiresOK = true
 	}
 
 	return plan
@@ -175,6 +202,32 @@ func isProtectedTask(task Task) bool {
 	}
 	for _, term := range protectedTerms {
 		if strings.Contains(text, term) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasGate(task Task, gate string) bool {
+	for _, candidate := range strings.Split(task.JournalMetadata["gates"], ",") {
+		if strings.TrimSpace(candidate) == gate {
+			return true
+		}
+	}
+	return false
+}
+
+func isDestructiveTask(task Task) bool {
+	for _, op := range task.Operations {
+		if op.Kind == OperationDelete {
+			return true
+		}
+		text := strings.ToLower(strings.Join(append([]string{
+			op.Description,
+			op.Command,
+			op.Target,
+		}, op.Args...), " "))
+		if strings.Contains(text, "delete") || strings.Contains(text, "remove") {
 			return true
 		}
 	}

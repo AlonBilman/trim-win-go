@@ -93,6 +93,10 @@ func runPlanCommand(ctx context.Context, command string, args []string, stdout i
 			fmt.Fprintln(stdout, "\nDry-run only. Re-run with --apply to execute allowed operations.")
 			return planExitCode(plan)
 		}
+		if plan.RequiresOK {
+			fmt.Fprintln(stderr, "plan has blocked or invalid tasks; refusing to execute")
+			return 1
+		}
 		entries, err := engine.Runner{Executor: system.CommandExecutor{}}.Run(ctx, plan)
 		printJournal(stdout, entries)
 		if err != nil {
