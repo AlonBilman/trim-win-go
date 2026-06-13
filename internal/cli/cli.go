@@ -20,7 +20,7 @@ Usage:
   trimwin plan [--task id] [--apply] [--risk low|medium|high|critical] [--allow-advanced]
   trimwin run  [--task id] [--apply] [--risk low|medium|high|critical] [--allow-advanced]
 
-Default mode is dry-run. Operations execute only when --apply is passed and all gates allow them.
+Default mode is dry-run. Operations execute only when --apply is passed and the current engine can represent the task safely.
 `
 
 func Run(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
