@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"trim-win-go/internal/system"
 )
 
 // RunMenu is the double-click friendly entrypoint. It calls the same command
@@ -24,6 +26,9 @@ func RunMenu(ctx context.Context, stdin io.Reader, stdout io.Writer, stderr io.W
 		fmt.Fprintln(stdout)
 		switch strings.TrimSpace(strings.ToLower(choice)) {
 		case "1":
+			fmt.Fprintln(stdout, "Preview only. This does not change your PC.")
+			fmt.Fprintln(stdout, "It shows the tiny set of tasks this version can safely represent right now.")
+			fmt.Fprintln(stdout)
 			runPlanCommand(ctx, "plan", nil, stdout, stderr)
 			pause(reader, stdout)
 		case "2":
@@ -44,8 +49,16 @@ func RunMenu(ctx context.Context, stdin io.Reader, stdout io.Writer, stderr io.W
 		case "5":
 			fmt.Fprintln(stdout, "This will run the currently implemented safe cleanup task:")
 			fmt.Fprintln(stdout, "  Dism.exe /Online /Cleanup-Image /StartComponentCleanup")
+			fmt.Fprintln(stdout)
+			fmt.Fprintln(stdout, "What you should see:")
+			fmt.Fprintln(stdout, "  - A Windows Administrator prompt if this window is not elevated.")
+			fmt.Fprintln(stdout, "  - DISM progress such as 10%, 20%, ... 100%.")
+			fmt.Fprintln(stdout, "  - The window stays open after the command finishes.")
+			fmt.Fprintln(stdout)
 			fmt.Fprintln(stdout, "It does not use /ResetBase and does not disable Defender, Windows Update, firewall, UAC, pagefile, or registry protections.")
-			fmt.Fprintln(stdout, "Administrator PowerShell may be required.")
+			if !system.IsAdmin() {
+				fmt.Fprintln(stdout, "This window is not Administrator, so TrimWin will open an elevated PowerShell for the cleanup.")
+			}
 			fmt.Fprint(stdout, "Type RUN to continue: ")
 			confirm, err := readLine(reader)
 			if err != nil {
@@ -53,7 +66,17 @@ func RunMenu(ctx context.Context, stdin io.Reader, stdout io.Writer, stderr io.W
 				return 1
 			}
 			if strings.TrimSpace(confirm) == "RUN" {
-				runPlanCommand(ctx, "run", []string{"--task", "storage.component-cleanup", "--apply"}, stdout, stderr)
+				if !system.IsAdmin() {
+					if err := launchElevatedCleanup(); err != nil {
+						fmt.Fprintf(stderr, "Could not open elevated cleanup window: %v\n", err)
+						fmt.Fprintln(stdout, "Fallback: right-click trimwin.exe or TrimWin Menu.bat and choose Run as administrator, then pick option 5 again.")
+					} else {
+						fmt.Fprintln(stdout, "Elevated cleanup window requested. Approve the Windows prompt if it appears.")
+					}
+				} else {
+					fmt.Fprintln(stdout, "Running cleanup now. This can take several minutes.")
+					runPlanCommand(ctx, "run", []string{"--task", "storage.component-cleanup", "--apply"}, stdout, stderr)
+				}
 			} else {
 				fmt.Fprintln(stdout, "Cancelled.")
 			}
@@ -82,7 +105,7 @@ func printMenu(w io.Writer) {
 	fmt.Fprintln(w, "  direct WinSxS deletion, or registry-cleaner changes.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  [1] Recommended plan")
-	fmt.Fprintln(w, "      Shows what can run now without changing the PC.")
+	fmt.Fprintln(w, "      PREVIEW ONLY. Shows what would run; makes no changes.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  [2] Ready tasks")
 	fmt.Fprintln(w, "      Shows tasks this version can run.")
@@ -94,7 +117,7 @@ func printMenu(w io.Writer) {
 	fmt.Fprintln(w, "      Shows risk, gates, operations, and rollback notes.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  [5] Run safe cleanup")
-	fmt.Fprintln(w, "      Runs supported DISM component cleanup after typed confirmation.")
+	fmt.Fprintln(w, "      Actually runs DISM component cleanup after typed confirmation.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  [6] Command-line help")
 	fmt.Fprintln(w, "  [0] Exit")

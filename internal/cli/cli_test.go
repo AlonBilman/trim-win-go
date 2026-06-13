@@ -57,6 +57,19 @@ func TestMenuCanExit(t *testing.T) {
 	}
 }
 
+func TestMenuPlanExplainsPreviewOnly(t *testing.T) {
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := RunMenu(context.Background(), strings.NewReader("1\n\n0\n"), &stdout, &stderr)
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Preview only. This does not change your PC.") {
+		t.Fatalf("menu plan did not explain preview-only behavior:\n%s", stdout.String())
+	}
+}
+
 func runForTest(args ...string) (int, string, string) {
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
