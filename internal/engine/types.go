@@ -17,9 +17,10 @@ const (
 type OperationKind string
 
 const (
-	OperationScan    OperationKind = "scan"
-	OperationCommand OperationKind = "command"
-	OperationDelete  OperationKind = "delete"
+	OperationScan        OperationKind = "scan"
+	OperationCommand     OperationKind = "command"
+	OperationDelete      OperationKind = "delete"
+	OperationUnsupported OperationKind = "unsupported"
 )
 
 type Task struct {

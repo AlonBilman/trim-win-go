@@ -67,13 +67,14 @@ func BuildPlan(tasks []Task, opts PlanOptions) Plan {
 	for _, id := range opts.SelectedTasks {
 		selected[id] = true
 	}
+	filterBySelection := len(selected) > 0
 
 	for _, task := range tasks {
-		if len(selected) > 0 && !selected[task.ID] {
+		if filterBySelection && !selected[task.ID] {
 			continue
 		}
 
-		if len(selected) > 0 {
+		if filterBySelection {
 			delete(selected, task.ID)
 		}
 
@@ -93,6 +94,13 @@ func BuildPlan(tasks []Task, opts PlanOptions) Plan {
 		if isProtectedTask(task) && !opts.AllowProtected {
 			planned.Blocked = true
 			planned.Blockers = append(planned.Blockers, "protected Windows area is intentionally gated")
+		}
+		for _, op := range task.Operations {
+			if op.Kind == OperationUnsupported {
+				planned.Blocked = true
+				planned.Blockers = append(planned.Blockers, "operation is cataloged but not implemented by the executor yet")
+				break
+			}
 		}
 
 		if planned.Blocked {

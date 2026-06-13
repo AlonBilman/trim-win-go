@@ -1,8 +1,18 @@
 # trim-win-go
 
-Windows cleanup tooling with a conservative task catalog.
+Windows cleanup tooling with a conservative Go CLI and task catalog.
 
-The current branch contains the legacy PowerShell scripts plus a new Go task manifest in `internal/tasks`. The manifest describes cleanup tasks, risk labels, safety gates, command metadata, and rollback notes. It does not execute changes by itself.
+The repository contains the legacy PowerShell scripts plus a new Go CLI in `cmd/trimwin`. The task manifest in `internal/tasks` describes cleanup tasks, risk labels, safety gates, command metadata, and rollback notes.
+
+## Usage
+
+```powershell
+go run .\cmd\trimwin scan
+go run .\cmd\trimwin plan --risk medium
+go run .\cmd\trimwin run --task storage.component-cleanup --risk low --apply
+```
+
+Default mode is dry-run. Operations execute only when `--apply` is passed and all safety gates allow them.
 
 ## Safety Model
 
@@ -14,10 +24,9 @@ See `docs/safety-policy.md` for the full policy.
 
 ## Tests
 
-This repository does not yet have a root Go module. Run the task catalog tests in GOPATH mode:
+Run all tests:
 
 ```powershell
-$env:GO111MODULE = 'off'
-go test ./internal/tasks
+$env:GOTELEMETRY = 'off'
+go test ./...
 ```
-

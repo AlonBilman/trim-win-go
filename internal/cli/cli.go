@@ -10,14 +10,15 @@ import (
 
 	"trim-win-go/internal/engine"
 	"trim-win-go/internal/system"
+	"trim-win-go/internal/tasks"
 )
 
 const usage = `trimwin cleans conservatively.
 
 Usage:
   trimwin scan [--task id] [--risk low|medium|high|critical]
-  trimwin plan [--task id] [--apply] [--risk low|medium|high|critical] [--allow-protected]
-  trimwin run  [--task id] [--apply] [--risk low|medium|high|critical] [--allow-protected]
+  trimwin plan [--task id] [--apply] [--risk low|medium|high|critical] [--allow-advanced]
+  trimwin run  [--task id] [--apply] [--risk low|medium|high|critical] [--allow-advanced]
 
 Default mode is dry-run. Operations execute only when --apply is passed and all gates allow them.
 `
@@ -51,11 +52,11 @@ func runPlanCommand(ctx context.Context, command string, args []string, stdout i
 	var taskList csvFlag
 	var apply bool
 	var riskText string
-	var allowProtected bool
+	var allowAdvanced bool
 	fs.Var(&taskList, "task", "task id to include; may be repeated or comma-separated")
 	fs.BoolVar(&apply, "apply", false, "execute allowed operations")
 	fs.StringVar(&riskText, "risk", "low", "maximum allowed risk: low, medium, high, critical")
-	fs.BoolVar(&allowProtected, "allow-protected", false, "allow protected Windows areas after other gates pass")
+	fs.BoolVar(&allowAdvanced, "allow-advanced", false, "allow explicit opt-in tasks after other gates pass")
 
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -74,10 +75,10 @@ func runPlanCommand(ctx context.Context, command string, args []string, stdout i
 		return 2
 	}
 
-	plan := engine.BuildPlan(engine.DefaultTasks(), engine.PlanOptions{
+	plan := engine.BuildPlan(tasks.EngineTasks(), engine.PlanOptions{
 		Apply:          apply,
 		MaxRisk:        maxRisk,
-		AllowProtected: allowProtected,
+		AllowProtected: allowAdvanced,
 		SelectedTasks:  taskList.Values,
 		IsAdmin:        system.IsAdmin(),
 	})
@@ -140,6 +141,9 @@ func printJournal(w io.Writer, entries []engine.JournalEntry) {
 }
 
 func planExitCode(plan engine.Plan) int {
+	if plan.DryRun {
+		return 0
+	}
 	if plan.RequiresOK {
 		return 1
 	}

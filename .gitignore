@@ -2,6 +2,7 @@
 bin/
 *.test
 coverage.out
+.cache/
 
 # Logs
 *.log
@@ -11,4 +12,3 @@ coverage.out
 Thumbs.db
 .vscode/
 .idea/
-

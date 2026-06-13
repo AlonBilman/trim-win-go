@@ -81,3 +81,20 @@ func TestBuildPlanAllowsExplicitRiskButStillRequiresProtectedGate(t *testing.T) 
 		t.Fatalf("expected explicit protected override to unblock task, blockers: %v", plan.Tasks[0].Blockers)
 	}
 }
+
+func TestBuildPlanSelectionDoesNotLeakFollowingTasks(t *testing.T) {
+	tasks := []Task{
+		{ID: "first", Risk: RiskLow},
+		{ID: "second", Risk: RiskLow},
+		{ID: "third", Risk: RiskLow},
+	}
+
+	plan := BuildPlan(tasks, PlanOptions{SelectedTasks: []string{"second"}})
+
+	if len(plan.Tasks) != 1 {
+		t.Fatalf("expected one selected task, got %d", len(plan.Tasks))
+	}
+	if plan.Tasks[0].Task.ID != "second" {
+		t.Fatalf("selected task = %q, want second", plan.Tasks[0].Task.ID)
+	}
+}
