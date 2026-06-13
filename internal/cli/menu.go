@@ -75,7 +75,11 @@ func RunMenu(ctx context.Context, stdin io.Reader, stdout io.Writer, stderr io.W
 					}
 				} else {
 					fmt.Fprintln(stdout, "Running cleanup now. This can take several minutes.")
-					runPlanCommand(ctx, "run", []string{"--task", "storage.component-cleanup", "--apply"}, stdout, stderr)
+					if code := runPlanCommand(ctx, "run", []string{"--task", "storage.component-cleanup", "--apply"}, stdout, stderr); code != 0 {
+						fmt.Fprintln(stdout)
+						fmt.Fprintln(stdout, "Cleanup did not run successfully.")
+						fmt.Fprintln(stdout, "If this says administrator privileges are required, close this window and use TrimWin Menu.bat.")
+					}
 				}
 			} else {
 				fmt.Fprintln(stdout, "Cancelled.")

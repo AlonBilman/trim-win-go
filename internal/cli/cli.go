@@ -285,19 +285,18 @@ func userStatus(blockers []string) string {
 	if len(blockers) == 0 {
 		return "Ready"
 	}
-	for _, blocker := range blockers {
-		switch {
-		case strings.Contains(blocker, "administrator"):
-			return "Needs admin"
-		case strings.Contains(blocker, "confirmation") || strings.Contains(blocker, "restore point"):
-			return "Preview only"
-		case strings.Contains(blocker, "not implemented") || strings.Contains(blocker, "unsupported"):
-			return "Preview only"
-		case strings.Contains(blocker, "protected") || strings.Contains(blocker, "explicit"):
-			return "Needs opt-in"
-		case strings.Contains(blocker, "risk"):
-			return "Risk gated"
-		}
+	text := strings.Join(blockers, "; ")
+	switch {
+	case strings.Contains(text, "confirmation") || strings.Contains(text, "restore point"):
+		return "Preview only"
+	case strings.Contains(text, "not implemented") || strings.Contains(text, "unsupported"):
+		return "Preview only"
+	case strings.Contains(text, "administrator"):
+		return "Needs admin"
+	case strings.Contains(text, "protected") || strings.Contains(text, "explicit"):
+		return "Needs opt-in"
+	case strings.Contains(text, "risk"):
+		return "Risk gated"
 	}
 	return "Not runnable"
 }
