@@ -7,6 +7,9 @@ The repository contains the legacy PowerShell scripts plus a new Go CLI in `cmd/
 ## Usage
 
 ```powershell
+go build -o .\bin\trimwin.exe .\cmd\trimwin
+.\bin\trimwin.exe
+
 go run .\cmd\trimwin scan
 go run .\cmd\trimwin tasks
 go run .\cmd\trimwin explain storage.component-cleanup
